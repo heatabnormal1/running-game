@@ -1,0 +1,122 @@
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const scoreElement = document.getElementById("score");
+
+canvas.width = 800;
+canvas.height = 200;
+
+// Game State
+let score = 0;
+let gameSpeed = 5;
+let isGameOver = false;
+
+// Player Object
+const player = {
+  x: 50,
+  y: 150,
+  width: 40,
+  height: 40,
+  baseHeight: 40,
+  color: "#ff4757",
+  dy: 0,         // Vertical Velocity
+  jumpForce: 12,
+  gravity: 0.6,
+  grounded: false,
+  isDucking: false
+};
+
+// Obstacle Array
+const obstacles = [];
+
+// Input Handling
+const keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function spawnObstacle() {
+  let type = Math.random() > 0.3 ? 'ground' : 'air';
+  obstacles.push({
+    x: canvas.width,
+    y: type === 'ground' ? 160 : 120,
+    width: 20,
+    height: type === 'ground' ? 40 : 20,
+    color: "#2f3542"
+  });
+}
+
+function update() {
+  if (isGameOver) return;
+
+  // Jump Logic
+  if (keys['Space'] && player.grounded) {
+    player.dy = -player.jumpForce;
+    player.grounded = false;
+  }
+
+  // Duck Logic
+  if (keys['ArrowDown'] && player.grounded) {
+    player.isDucking = true;
+    player.height = player.baseHeight / 2;
+    player.y = 170; // Adjust position for ducking
+  } else {
+    player.isDucking = false;
+    player.height = player.baseHeight;
+  }
+
+  // Apply Gravity
+  player.dy += player.gravity;
+  player.y += player.dy;
+
+  // Ground Collision
+  if (player.y + player.height > 190) {
+    player.y = 190 - player.height;
+    player.dy = 0;
+    player.grounded = true;
+  }
+
+  // Obstacle Management
+  if (Math.random() < 0.01) spawnObstacle();
+
+  obstacles.forEach((obs, index) => {
+    obs.x -= gameSpeed;
+
+    // Collision Detection
+    if (
+      player.x < obs.x + obs.width &&
+      player.x + player.width > obs.x &&
+      player.y < obs.y + obs.height &&
+      player.y + player.height > obs.y
+    ) {
+      isGameOver = true;
+      alert(`Game Over! Score: ${Math.floor(score)}`);
+      location.reload();
+    }
+
+    if (obs.x + obs.width < 0) obstacles.splice(index, 1);
+  });
+
+  score += 0.1;
+  gameSpeed += 0.001; // Gradually speed up
+  scoreElement.innerText = `Score: ${Math.floor(score)}`;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw Player
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  // Draw Obstacles
+  ctx.fillStyle = "#2f3542";
+  obstacles.forEach(obs => {
+    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+  });
+
+  requestAnimationFrame(() => {
+    update();
+    draw();
+  });
+}
+
+draw();
